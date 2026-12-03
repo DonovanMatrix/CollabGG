@@ -1,0 +1,23 @@
+{
+  "name": "collabgg",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+  "start": "node src/server/server.js",
+  "dev": "nodemon src/server/server.js",
+  "test": "node --test"
+},
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "express": "^5.3.0",
+    "rxjs": "^7.8.2",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}
