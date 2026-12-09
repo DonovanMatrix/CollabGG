@@ -4,10 +4,58 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CollabGG</title>
+    <title>CollabGG - Pizarra colaborativa</title>
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <h1>Bienvenido a CollabGG</h1>
-    <p>Aplicacion colaborativa en tiempo real.</p>
+
+    <header class="header">
+        <h1>CollabGG</h1>
+        <span class="connection-status">Desconectado</span>
+    </header>
+
+    <main class="container">
+
+        <section class="room-panel">
+            <h2>Unirse a una sala</h2>
+
+            <input
+                type="text"
+                id="username"
+                placeholder="Tu nombre"
+            >
+
+            <input
+                type="text"
+                id="roomCode"
+                placeholder="Código de sala"
+            >
+
+            <button id="joinButton">Ingresar a la sala</button>
+        </section>
+
+        <section class="board-section">
+
+            <div class="toolbar">
+                <button id="drawTool">Dibujar</button>
+                <button id="noteTool">Nota</button>
+                <button id="clearTool">Limpiar</button>
+            </div>
+
+            <canvas id="board"></canvas>
+
+        </section>
+
+        <section class="users-panel">
+            <h2>Participantes</h2>
+            <ul id="usersList">
+                <li>Esperando participantes...</li>
+            </ul>
+        </section>
+
+    </main>
+
+    <script src="app.js"></script>
+
 </body>
 </html>
