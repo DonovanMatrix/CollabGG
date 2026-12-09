@@ -127,6 +127,18 @@ wss.on("connection", (socket) => {
         if (data.type === "operation") {
             const operation = data.payload;
 
+            // Validar identificador de solicitud
+            if (
+                typeof data.requestId !== "string" ||
+                data.requestId.length === 0
+            ) {
+                sendToClient(socket, {
+                    type: "error",
+                    message: "Falta el identificador de la operacion"
+                });
+                return;
+            }
+
             if (!operation || typeof operation !== "object") {
                 sendToClient(socket, {
                     type: "error",
@@ -142,6 +154,7 @@ wss.on("connection", (socket) => {
             ) {
                 sendToClient(socket, {
                     type: "conflict",
+                    requestId: data.requestId,
                     message: "El lienzo ha cambiado. Debes actualizar tu estado.",
                     currentState: canvasState
                 });
@@ -150,13 +163,16 @@ wss.on("connection", (socket) => {
                 return;
             }
 
+            // Validar identificadores
             const validId = (id) =>
                 (typeof id === "string" && id.length > 0) ||
                 (typeof id === "number" && Number.isFinite(id));
 
+            // Validar coordenadas
             const validCoordinate = (value) =>
                 typeof value === "number" && Number.isFinite(value);
 
+            // Comprobar que la operacion sea correcta
             const validOperation =
                 (operation.action === "create" &&
                     operation.element &&
@@ -176,6 +192,7 @@ wss.on("connection", (socket) => {
             if (!validOperation) {
                 sendToClient(socket, {
                     type: "error",
+                    requestId: data.requestId,
                     message: "Operacion no valida"
                 });
                 return;
@@ -186,6 +203,16 @@ wss.on("connection", (socket) => {
                 type: "operation",
                 payload: operation
             });
+
+            // Confirmar que la operacion fue procesada
+            sendToClient(socket, {
+                type: "ack",
+                requestId: data.requestId,
+                version: canvasState.version,
+                message: "Operacion procesada correctamente"
+            });
+
+            console.log("Operacion confirmada:", data.requestId);
 
             return;
         }
@@ -219,7 +246,7 @@ wss.on("connection", (socket) => {
         });
     });
 
-    // Manejar errores
+    // Manejar errores de WebSocket
     socket.on("error", (error) => {
         console.error("Error de WebSocket:", error.message);
     });
@@ -235,3 +262,4 @@ server.listen(PORT, () => {
     console.log(`CollabGG esta funcionando en http://localhost:${PORT}`);
     console.log("Servidor WebSocket preparado");
 });
+
