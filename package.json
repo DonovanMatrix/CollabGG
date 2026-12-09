@@ -1,13 +1,14 @@
+
 {
   "name": "collabgg",
   "version": "1.0.0",
-  "description": "",
+  "description": "Pizarra colaborativa en tiempo real",
   "main": "index.js",
   "scripts": {
-  "start": "node src/server/server.js",
-  "dev": "nodemon src/server/server.js",
-  "test": "node --test"
-},
+    "start": "node src/server/server.js",
+    "dev": "nodemon src/server/server.js",
+    "test": "node --test"
+  },
   "keywords": [],
   "author": "",
   "license": "ISC",
