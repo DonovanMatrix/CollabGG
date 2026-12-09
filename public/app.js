@@ -14,6 +14,7 @@ const clearButton = document.getElementById("clearButton");
 const connectionStatus = document.getElementById("connectionStatus");
 const usersList = document.getElementById("usersList");
 const joinButton = document.getElementById("joinButton");
+const usernameInput = document.getElementById("username");
 
 /* =================================
    VARIABLES
@@ -23,6 +24,7 @@ let socket;
 let drawing = false;
 let currentTool = "pencil";
 let currentPoints = [];
+let currentUsername = "";
 
 let canvasState = {
     elements: [],
@@ -30,19 +32,29 @@ let canvasState = {
 };
 
 let operationQueue = [];
+let pendingOperation = null;
 let waitingForState = false;
 
+const participants = new Map();
+
 /* =================================
-   CONEXIÓN WEBSOCKET
+   CONEXION WEBSOCKET
 ================================= */
 
 function connectWebSocket() {
     const protocol = location.protocol === "https:" ? "wss:" : "ws:";
+
     socket = new WebSocket(`${protocol}//${location.host}`);
 
     socket.addEventListener("open", () => {
         connectionStatus.textContent = "Conectado";
         connectionStatus.style.color = "#86efac";
+
+        if (currentUsername) {
+            sendPresence();
+        }
+
+        processNextOperation();
     });
 
     socket.addEventListener("close", () => {
@@ -54,19 +66,38 @@ function connectWebSocket() {
         connectionStatus.textContent = "Error de conexión";
     });
 
-    socket.addEventListener("message", (event) => {
-        const data = JSON.parse(event.data);
+    socket.addEventListener("message", event => {
+        let data;
+
+        try {
+            data = JSON.parse(event.data);
+        } catch (error) {
+            console.error("Mensaje recibido no válido:", error);
+            return;
+        }
 
         if (data.type === "state") {
             canvasState = data.payload;
-            waitingForState = false;
+
+            if (waitingForState) {
+                waitingForState = false;
+                pendingOperation = null;
+            }
+
             renderCanvas();
             processNextOperation();
         }
 
         if (data.type === "conflict") {
             canvasState = data.currentState;
+
+            if (pendingOperation) {
+                operationQueue.unshift(pendingOperation);
+            }
+
+            pendingOperation = null;
             waitingForState = false;
+
             renderCanvas();
             processNextOperation();
         }
@@ -76,12 +107,82 @@ function connectWebSocket() {
         }
 
         if (data.type === "error") {
-            console.error(data.message);
+            console.error("Error del servidor:", data.message);
         }
     });
 }
 
 connectWebSocket();
+
+/* =================================
+   PRESENCIA DE USUARIOS
+================================= */
+
+function sendPresence() {
+    if (!socket || socket.readyState !== WebSocket.OPEN) {
+        return;
+    }
+
+    socket.send(JSON.stringify({
+        type: "presence",
+        payload: {
+            username: currentUsername,
+            status: "connected"
+        }
+    }));
+}
+
+joinButton.addEventListener("click", () => {
+    const username = usernameInput.value.trim();
+
+    if (!username) {
+        alert("Ingresa tu nombre para continuar.");
+        return;
+    }
+
+    currentUsername = username;
+
+    if (socket.readyState === WebSocket.OPEN) {
+        sendPresence();
+        alert("Te has identificado correctamente.");
+    } else {
+        alert("Esperando conexión con el servidor.");
+    }
+});
+
+function updatePresence(presence) {
+    const userId = presence.userId;
+
+    if (!userId) return;
+
+    if (presence.status === "disconnected") {
+        participants.delete(userId);
+        renderParticipants();
+        return;
+    }
+
+    participants.set(userId, presence.username || "Usuario");
+
+    renderParticipants();
+}
+
+function renderParticipants() {
+    usersList.innerHTML = "";
+
+    if (participants.size === 0) {
+        usersList.innerHTML = "<li>Esperando participantes...</li>";
+        return;
+    }
+
+    participants.forEach((username, userId) => {
+        const user = document.createElement("li");
+
+        user.textContent = username;
+        user.dataset.userId = userId;
+
+        usersList.appendChild(user);
+    });
+}
 
 /* =================================
    ENVIAR OPERACIONES
@@ -102,19 +203,18 @@ function processNextOperation() {
         return;
     }
 
-    const operation = operationQueue.shift();
-
+    pendingOperation = operationQueue.shift();
     waitingForState = true;
 
     socket.send(JSON.stringify({
         type: "operation",
         version: canvasState.version,
-        payload: operation
+        payload: pendingOperation
     }));
 }
 
 /* =================================
-   POSICIÓN DEL MOUSE
+   POSICION DEL MOUSE
 ================================= */
 
 function getMousePosition(event) {
@@ -153,7 +253,9 @@ function renderCanvas() {
 }
 
 function drawStroke(element) {
-    if (!element.points || element.points.length === 0) return;
+    if (!element.points || element.points.length === 0) {
+        return;
+    }
 
     ctx.beginPath();
     ctx.strokeStyle = element.color || "#222222";
@@ -181,6 +283,7 @@ function drawNote(element) {
     ctx.font = "15px Arial";
 
     const words = (element.text || "").split(" ");
+
     let line = "";
     let y = element.y + 25;
 
@@ -273,7 +376,10 @@ noteButton.addEventListener("click", () => {
 
     const text = prompt("Escribe el contenido de tu nota:");
 
-    if (!text || !text.trim()) return;
+    if (!text || !text.trim()) {
+        currentTool = "pencil";
+        return;
+    }
 
     const element = {
         id: crypto.randomUUID(),
@@ -342,35 +448,4 @@ clearButton.addEventListener("click", () => {
             id: element.id
         });
     });
-});
-
-/* =================================
-   PRESENCIA DE USUARIOS
-================================= */
-
-function updatePresence(presence) {
-    const userId = presence.userId;
-
-    if (presence.status === "disconnected") {
-        const user = document.getElementById(userId);
-        if (user) user.remove();
-        return;
-    }
-
-    let user = document.getElementById(userId);
-
-    if (!user) {
-        user = document.createElement("li");
-        user.id = userId;
-        user.textContent = `Usuario ${userId.substring(0, 8)}`;
-        usersList.appendChild(user);
-    }
-}
-
-/* =================================
-   SALAS
-================================= */
-
-joinButton.addEventListener("click", () => {
-    alert("La función de salas todavía necesita implementarse en el servidor.");
 });
